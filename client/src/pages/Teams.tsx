@@ -518,10 +518,12 @@ export const Teams: React.FC = () => {
                 <div className="space-y-5">
                   {sortedTeams.map(team => {
                     const players = team.players || [];
-                    const bat = players.filter(p => p.role.toLowerCase().includes('batsman')).length;
-                    const bowl = players.filter(p => p.role.toLowerCase().includes('bowler')).length;
-                    const ar = players.filter(p => p.role.toLowerCase().includes('all-rounder') || p.role.toLowerCase().includes('allrounder')).length;
-                    const wk = players.filter(p => p.role.toLowerCase().includes('keeper') || p.role.toLowerCase().includes('wicketkeeper')).length;
+                    const bat = players.filter((p: Player) => p.role.toLowerCase().includes('batsman')).length;
+                    const bowl = players.filter((p: Player) => p.role.toLowerCase().includes('bowler')).length;
+                    const ar = players.filter((p: Player) =>
+                      p.role.toLowerCase().includes('all-rounder') || p.role.toLowerCase().includes('allrounder')).length;
+                    const wk = players.filter((p: Player) =>
+                      p.role.toLowerCase().includes('keeper') || p.role.toLowerCase().includes('wicketkeeper')).length;
                     const empty = Math.max(0, team.max_players - players.length);
 
                     // Compute percentages

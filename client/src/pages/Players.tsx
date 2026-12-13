@@ -7,7 +7,8 @@ import { PlayerForm } from '../components/PlayerForm';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { LoadingState } from '../components/LoadingState';
 import { EmptyState } from '../components/EmptyState';
-import { Plus, Search, Filter, Users } from 'lucide-react';
+import { Plus, Search, Filter, Users, ClipboardPaste } from 'lucide-react';
+import { BulkPlayerImport } from '../components/BulkPlayerImport';
 
 export const Players: React.FC = () => {
   const [players, setPlayers] = useState<Player[]>([]);
@@ -25,6 +26,7 @@ export const Players: React.FC = () => {
 
   // Modals State
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [deletePlayerId, setDeletePlayerId] = useState<number | null>(null);
 
@@ -160,6 +162,21 @@ export const Players: React.FC = () => {
     }
   };
 
+  const handleBulkImport = async (rows: { name: string; role: string; base_price: number }[]) => {
+    const failures: string[] = [];
+    for (const row of rows) {
+      try {
+        await api.createPlayer(row);
+      } catch (err) {
+        failures.push(`${row.name}: ${err instanceof Error ? err.message : 'failed'}`);
+      }
+    }
+    await api.getPlayers().then(setPlayers);
+    if (failures.length > 0) {
+      throw new Error(`Some players could not be added:\n${failures.slice(0, 5).join('\n')}${failures.length > 5 ? `\n…+${failures.length - 5} more` : ''}`);
+    }
+  };
+
   if (loading) {
     return <LoadingState message="Loading player pool registries..." />;
   }
@@ -187,13 +204,23 @@ export const Players: React.FC = () => {
             </button>
           )}
           {!isSelectionMode && (
-            <button
-              onClick={handleAddPlayer}
-              className="btn-gradient-blue px-5 py-2.5 text-xs   flex items-center gap-1.5"
-            >
-              <Plus className="w-4.5 h-4.5" />
-              <span>Add player</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsBulkImportOpen(true)}
+                className="btn-secondary px-5 py-2.5 text-xs flex items-center gap-1.5"
+              >
+                <ClipboardPaste className="w-4 h-4" />
+                <span>Paste list</span>
+              </button>
+              <button
+                onClick={handleAddPlayer}
+                className="btn-gradient-blue px-5 py-2.5 text-xs   flex items-center gap-1.5"
+              >
+                <Plus className="w-4.5 h-4.5" />
+                <span>Add player</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -314,6 +341,12 @@ export const Players: React.FC = () => {
         player={selectedPlayer}
         onClose={() => setIsFormOpen(false)}
         onSubmit={handleFormSubmit}
+      />
+
+      <BulkPlayerImport
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        onImport={handleBulkImport}
       />
 
       <ConfirmModal

@@ -6,7 +6,8 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install && npm run build
+    # NODE_ENV=production skips devDependencies unless --include=dev (needed for tsc + @types/react)
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
     envVars:

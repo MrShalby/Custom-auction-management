@@ -46,5 +46,5 @@ pnpm-debug.log*
 Thumbs.db
 .windows
 
-# Per-league auction databases
+# Per-league do databases
 server/database/league-*.db*
