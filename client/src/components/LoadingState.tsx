@@ -1,31 +1,21 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
+import { BrandMark } from './Brand';
 
 interface LoadingStateProps {
   message?: string;
   fullPage?: boolean;
 }
 
-export const LoadingState: React.FC<LoadingStateProps> = ({ 
-  message = 'Loading...',
-  fullPage = false
-}) => {
-  const containerClass = fullPage 
-    ? 'h-screen w-screen bg-[#F8FAFC] flex flex-col items-center justify-center'
-    : 'min-h-[400px] flex flex-col items-center justify-center p-8';
-
-  return (
-    <div className={containerClass}>
-      <div className="flex flex-col items-center gap-4">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center shadow-lg shadow-blue-500/20">
-          <RefreshCw className="w-6 h-6 text-white animate-spin" />
-        </div>
-        <span className="text-sm font-medium text-slate-500 tracking-wide">
-          {message}
-        </span>
-      </div>
+export const LoadingState: React.FC<LoadingStateProps> = ({ message = 'Loading…', fullPage = false }) => (
+  <div role="status" className={fullPage
+    ? 'flex h-screen w-screen flex-col items-center justify-center bg-[#070b18] text-white'
+    : 'flex min-h-[400px] flex-col items-center justify-center p-8'}>
+    <div className="relative">
+      <span className="absolute -inset-3 animate-ping rounded-3xl bg-gold/20 [animation-duration:1.8s]" />
+      <BrandMark size={52} />
     </div>
-  );
-};
+    <span className={`mt-6 text-sm font-medium ${fullPage ? 'text-slate-400' : 'text-slate-500'}`}>{message}</span>
+  </div>
+);
 
 export default LoadingState;

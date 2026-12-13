@@ -57,12 +57,14 @@ export interface AuctionState {
   current_player: Player | null;
   current_highest_bid: number;
   current_highest_team: Team | null;
+  available_players_count?: number;
   recent_bids: {
     id: number;
     amount: number;
     created_at: string;
-    team_name: string;
-    team_id: number;
+    team_name: string | null;
+    team_id: number | null;
+    event_type?: string;
   }[];
 }
 

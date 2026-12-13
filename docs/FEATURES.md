@@ -12,12 +12,12 @@ Here is a detailed breakdown of all implemented features:
 *   **Draft Stamps:** Visual stamp overlays ("SOLD" in green, "UNSOLD" in red) display on the player card immediately upon drafting, preserving the winning stats on screen until the admin selects the next candidate.
 
 ## 2. Integrated Admin Control Panel
-*   **Dropdown selection:** Admins select the bidding team from an active dropdown listing current balances.
+*   **Winning team selection:** After clicking Sold, admins choose an eligible team using its balance and squad size.
 *   **One-click automatic increments:** Places the next valid bid by automatically calculating the sum of the leading bid and the set bid increment (e.g. +5,000 Coins).
 *   **Custom bid override:** Inputs custom bid values for rapid bid jumps (automatically validates if the bid satisfies minimum increment boundaries).
 *   **Safety checks & constraints:** Bidding is disabled automatically if:
-    *   A team has insufficient purse balance.
-    *   A team has reached the roster squad limit (e.g. 11 players maximum).
+    *   No team has sufficient purse balance and an open squad slot.
+    *   The chosen winning team has reached its roster limit.
     *   The bid is lower than the required minimum step.
 *   **Interactive draft controls:**
     *   `SOLD`: Deducts the winning bid from the team purse, assigns the player to the team roster, and prints an audit log.

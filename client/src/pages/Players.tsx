@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { socket } from '../lib/socket';
-import { Player } from '../types';
+import { Player, AuctionState } from '../types';
 import { PlayerCard } from '../components/PlayerCard';
 import { PlayerForm } from '../components/PlayerForm';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -13,7 +13,7 @@ export const Players: React.FC = () => {
   const [players, setPlayers] = useState<Player[]>([]);
   const [auctionStatus, setAuctionStatus] = useState<string>('not_started');
   const [loading, setLoading] = useState(true);
-  
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'sold' | 'unsold'>('all');
@@ -45,17 +45,19 @@ export const Players: React.FC = () => {
     fetchInitialData();
 
     // Socket updates
-    socket.on('players:updated', () => {
+    const handleSocketEvent0 = () => {
       api.getPlayers().then(setPlayers);
-    });
+    };
+    socket.on('players:updated', handleSocketEvent0);
 
-    socket.on('auction:state', (newState) => {
+    const handleSocketEvent1 = (newState: AuctionState) => {
       setAuctionStatus(newState.auction_status);
-    });
+    };
+    socket.on('auction:state', handleSocketEvent1);
 
     return () => {
-      socket.off('players:updated');
-      socket.off('auction:state');
+      socket.off('players:updated', handleSocketEvent0);
+      socket.off('auction:state', handleSocketEvent1);
     };
   }, []);
 
@@ -79,9 +81,9 @@ export const Players: React.FC = () => {
 
   // Filter players logic
   const filteredPlayers = players.filter((player) => {
-    const matchesSearch = player.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchesSearch = player.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           player.role.toLowerCase().includes(searchQuery.toLowerCase());
-    
+
     const matchesStatus = statusFilter === 'all' || player.status === statusFilter;
 
     return matchesSearch && matchesStatus;
@@ -167,29 +169,30 @@ export const Players: React.FC = () => {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight uppercase">Players Marketplace</h2>
-          <p className="text-xs text-slate-400">Search, filter, and manage candidates registered in the drafting pool.</p>
+          <p className="eyebrow">Player pool</p>
+          <h1 className="page-heading mt-2">Players</h1>
+          <p className="page-description">Manage your player pool and base prices.</p>
         </div>
         <div className="flex items-center gap-3">
           {auctionStatus !== 'active' && (
             <button
               onClick={handleToggleSelectionMode}
-              className={`px-5 py-2.5 text-xs uppercase tracking-widest flex items-center gap-1.5 font-bold rounded-xl border transition-all ${
+              className={`px-5 py-2.5 text-xs   flex items-center gap-1.5 font-bold rounded-xl border transition-all ${
                 isSelectionMode
-                  ? 'bg-slate-100 border-slate-350 text-slate-700 hover:bg-slate-200'
-                  : 'bg-white border-slate-200 text-slate-650 hover:border-primary hover:text-primary'
+                  ? 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
+                  : 'bg-white border-slate-200 text-slate-600 hover:border-primary hover:text-primary'
               }`}
             >
-              {isSelectionMode ? 'Cancel Bulk Edit' : 'Bulk Base Price'}
+              {isSelectionMode ? 'Cancel Bulk Edit' : 'Edit base prices'}
             </button>
           )}
           {!isSelectionMode && (
             <button
               onClick={handleAddPlayer}
-              className="btn-gradient-blue px-5 py-2.5 text-xs uppercase tracking-widest flex items-center gap-1.5"
+              className="btn-gradient-blue px-5 py-2.5 text-xs   flex items-center gap-1.5"
             >
               <Plus className="w-4.5 h-4.5" />
-              <span>Add Candidate</span>
+              <span>Add player</span>
             </button>
           )}
         </div>
@@ -197,15 +200,15 @@ export const Players: React.FC = () => {
 
       {/* Bulk Price Update Banner */}
       {isSelectionMode && (
-        <div className="card p-5 bg-blue-50/50 border-blue-200/60 shadow-md flex flex-col md:flex-row gap-4 items-center justify-between animate-in slide-in-from-top-4 duration-350">
+        <div className="card p-5 bg-blue-50/50 border-blue-200/60 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between animate-in slide-in-from-top-4 duration-350">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-primary/10 rounded-xl text-primary">
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">Bulk Base Price Tool</h4>
-              <p className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">
-                Selected: <span className="text-primary font-black font-mono">{selectedPlayerIds.size}</span> / {filteredPlayers.length} filtered players
+              <h4 className="font-semibold text-xs text-slate-800  ">Edit base prices Tool</h4>
+              <p className="text-xs text-slate-500 font-bold  mt-0.5">
+                Selected: <span className="text-primary font-semibold font-mono">{selectedPlayerIds.size}</span> / {filteredPlayers.length} filtered players
               </p>
             </div>
           </div>
@@ -213,19 +216,19 @@ export const Players: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
             <button
               onClick={handleSelectAllFiltered}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-bold uppercase tracking-widest text-slate-600 active:scale-95 transition-all"
+              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold   text-slate-600  transition-all"
             >
               Select All Filtered
             </button>
             <button
               onClick={handleDeselectAll}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-bold uppercase tracking-widest text-slate-600 active:scale-95 transition-all"
+              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold   text-slate-600  transition-all"
             >
               Deselect All
             </button>
-            
+
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl pl-3 pr-2 py-1.5 h-[38px]">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Base Price:</span>
+              <span className="text-xs text-slate-400 font-bold  ">Base Price:</span>
               <input
                 type="number"
                 placeholder="e.g. 15000"
@@ -238,7 +241,7 @@ export const Players: React.FC = () => {
             <button
               onClick={handleBulkBasePriceSubmit}
               disabled={selectedPlayerIds.size === 0 || !bulkBasePrice}
-              className="btn-gradient-blue px-5 py-2.5 text-[10px] uppercase tracking-widest active:scale-95 disabled:opacity-40 disabled:pointer-events-none h-[38px]"
+              className="btn-gradient-blue px-5 py-2.5 text-xs    disabled:opacity-40 disabled:pointer-events-none h-[38px]"
             >
               Update {selectedPlayerIds.size} Players
             </button>
@@ -255,25 +258,25 @@ export const Players: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search candidate name or role..."
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 focus:border-primary/50 rounded-xl text-xs text-slate-800 placeholder-slate-400 outline-none transition-all"
+            placeholder="Search players..."
+            className="w-full pl-10 pr-4 py-2.5 input"
           />
         </div>
 
         {/* Filter Badges */}
-        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mr-2 flex items-center gap-1"><Filter className="w-3 h-3 text-primary" /> Filter:</span>
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <span className="text-xs text-slate-400 font-bold   mr-2 flex items-center gap-1"><Filter className="w-3 h-3 text-primary" /> Status</span>
           {(['all', 'available', 'sold', 'unsold'] as const).map((filter) => (
             <button
-              key={filter}
+              key={filter.charAt(0).toUpperCase() + filter.slice(1)}
               onClick={() => setStatusFilter(filter)}
-              className={`px-4 py-2 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all border ${
+              className={`px-4 py-2 rounded-xl text-xs font-bold   transition-all border ${
                 statusFilter === filter
                   ? 'bg-blue-50 text-primary border-blue-200/50 shadow-inner'
                   : 'bg-white border-slate-200 text-slate-500 hover:text-primary hover:bg-slate-50'
               }`}
             >
-              {filter}
+              {filter.charAt(0).toUpperCase() + filter.slice(1)}
             </button>
           ))}
         </div>
@@ -282,14 +285,14 @@ export const Players: React.FC = () => {
       {/* Grid of Players */}
       {filteredPlayers.length === 0 ? (
         <EmptyState
-          title="No Candidates Found"
+          title="No players found"
           message={players.length === 0 ? "The player pool registry is currently empty. Run npm run seed or register a candidate above." : "No candidates match your current search queries."}
-          icon={<Users className="w-8 h-8 opacity-40 text-gold" />}
+          icon={<Users className="w-8 h-8 opacity-40 text-blue-700" />}
           actionText={players.length === 0 ? "Register Player" : undefined}
           onAction={players.length === 0 ? handleAddPlayer : undefined}
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredPlayers.map((player) => (
             <PlayerCard
               key={player.id}

@@ -48,14 +48,13 @@ This guide provides a step-by-step walkthrough for the administrator to manage a
 
 ## Step 4: Running the Live Draft Rounds
 1.  From the sidebar, click **Auction Room**. This is the core drafting screen.
-2.  If the auction hasn't started, click **Start Live Auction** or **Next Player** to load the first candidate into the drafting circle.
+2.  If the auction hasn't started, use **Start Auction** on the dashboard to load the first candidate.
 3.  **To Place a Bid:**
-    *   Select the bidding team from the dropdown.
     *   To place a standard increment bid, click the large gold button: `PLACE BID: X COINS`. The system auto-calculates the bid based on the current highest bid + increment step.
     *   To place a custom jump-bid (e.g. jumping directly from 50k to 100k), enter the amount in the **Custom Bid Amount** field and click **Custom Bid**.
 4.  The right panel logs the transaction log in real time. The bottom panel displays remaining balances and squad counts for all participating teams.
 5.  **Drafting a Player:**
-    *   Once bidding concludes, click the green **SOLD** button. The player will be flagged as sold, and the purchase price is deducted from the team's balance.
+    *   Once bidding concludes, click **Sold**, choose the winning team, and confirm. The purchase price is deducted from that team's balance.
     *   Click **NEXT PLAYER** to load the next candidate from the database.
 6.  **Unsold Passes:** If a player receives no bids, click the red **UNSOLD** button. The player will be flagged as unsold.
 7.  **Undo / Redo:** If an accidental click occurs, click the reverse arrow **Undo** button. The player will return to the active drafting circle, and the team's purse will be refunded.

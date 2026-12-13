@@ -8,6 +8,8 @@
     "seed": "node database/seed.js"
   },
   "dependencies": {
+    "@dicebear/core": "^11.2.0",
+    "@dicebear/styles": "^11.2.0",
     "better-sqlite3": "^11.3.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

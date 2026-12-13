@@ -1,125 +1,53 @@
 import React, { useEffect, useState } from 'react';
 import { socket } from '../lib/socket';
-import { Radio, Bell, Calendar, Wifi, WifiOff, Menu } from 'lucide-react';
+import { ArrowLeftRight, Menu, WifiOff } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { statusInfo } from '../lib/ui';
 
-interface HeaderProps {
-  leagueName?: string;
-  auctionStatus?: string;
-  onMenuToggle?: () => void;
-}
+interface HeaderProps { leagueName?: string; auctionStatus?: string; onMenuToggle?: () => void; }
 
-export const Header: React.FC<HeaderProps> = ({
-  leagueName = 'Elite Society Cricket Leaguegem',
-  auctionStatus = 'not_started',
-  onMenuToggle
-}) => {
-  const [isConnected, setIsConnected] = useState(socket.connected);
-  const [currentTime, setCurrentTime] = useState(new Date());
-
+export default function Header({ leagueName = 'Society League Auction', auctionStatus = 'not_started', onMenuToggle }: HeaderProps) {
+  const [connected, setConnected] = useState(socket.connected);
   useEffect(() => {
-    function onConnect() { setIsConnected(true); }
-    function onDisconnect() { setIsConnected(false); }
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
-    setIsConnected(socket.connected);
-    return () => {
-      socket.off('connect', onConnect);
-      socket.off('disconnect', onDisconnect);
-    };
+    const connect = () => setConnected(true);
+    const disconnect = () => setConnected(false);
+    socket.on('connect', connect);
+    socket.on('disconnect', disconnect);
+    setConnected(socket.connected);
+    return () => { socket.off('connect', connect); socket.off('disconnect', disconnect); };
   }, []);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'active':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-500" />
-            Live Auction
-          </span>
-        );
-      case 'paused':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-            Paused
-          </span>
-        );
-      case 'completed':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-blue-50 text-primary border border-blue-200">
-            Completed
-          </span>
-        );
-      
-    }
-  };
+  const status = statusInfo(auctionStatus);
+  const pill = {
+    live: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    paused: 'border-amber-200 bg-amber-50 text-amber-700',
+    done: 'border-blue-200 bg-blue-50 text-blue-700',
+    idle: 'border-slate-200 bg-slate-50 text-slate-600',
+  }[status.tone];
+  const leagueId = localStorage.getItem('auction_league_id');
 
   return (
-    <header className="no-print h-[64px] bg-white border-b border-slate-200 flex items-center justify-between px-6 flex-shrink-0 relative z-10">
-      {/* Left - League Info & Menu Toggle */}
-      <div className="flex items-center gap-3.5">
-        {onMenuToggle && (
-          <button
-            onClick={onMenuToggle}
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
-            title="Toggle Navigation Menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        )}
-        <h2 className="font-heading text-[13px] md:text-[15px] font-bold tracking-tight text-slate-800 truncate max-w-[180px] md:max-w-none">
-          {leagueName}
-        </h2>
-        <div className="hidden lg:block">
-          {getStatusBadge(auctionStatus)}
+    <header className="no-print relative z-10 flex min-h-[72px] shrink-0 items-center justify-between gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl sm:px-8">
+      <div className="flex min-w-0 items-center gap-3">
+        <button onClick={onMenuToggle} aria-label="Open navigation" className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={21} /></button>
+        <Avatar name={leagueName} colorKey={leagueId ?? leagueName} size={38} className="hidden sm:grid" />
+        <div className="min-w-0">
+          <h2 className="truncate font-heading text-[15px] font-semibold text-slate-900 sm:text-base">{leagueName}</h2>
+          <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${pill}`}>
+            {status.tone === 'live' ? <span className="live-dot !h-1.5 !w-1.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current opacity-60" />}
+            {status.tone === 'live' ? 'Live auction' : status.tone === 'idle' ? 'Setting up' : status.label}
+          </span>
         </div>
       </div>
-
-      {/* Right - Date, Connection, Admin */}
-      <div className="hidden lg:flex items-center gap-4">
-        {/* Date/Time */}
-        <div className="flex items-center gap-2 text-slate-500">
-          <Calendar className="w-4 h-4" />
-          <span className="text-[12px] font-medium">
-            {currentTime.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+      <div className="flex shrink-0 items-center gap-3">
+        {!connected && (
+          <span role="status" className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
+            <WifiOff size={14} /> <span className="hidden sm:inline">Reconnecting…</span>
           </span>
-          <span className="text-[12px] font-mono font-semibold text-slate-700">
-            {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-          </span>
-        </div>
-
-        {/* Divider */}
-        <div className="w-px h-6 bg-slate-200" />
-
-        {/* Connection Status */}
-        {isConnected ? (
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-3 py-1.5 border border-emerald-100 rounded-lg">
-            <Wifi className="w-3.5 h-3.5" />
-            <span>Connected</span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 bg-red-50 px-3 py-1.5 border border-red-100 rounded-lg animate-pulse">
-            <WifiOff className="w-3.5 h-3.5" />
-            <span>Offline</span>
-          </div>
         )}
-
-        {/* Notification */}
-        <button className="relative p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-colors">
-          <Bell className="w-5 h-5" />
+        <button onClick={() => { localStorage.removeItem('auction_league_id'); window.location.assign('/operator'); }} className="btn-secondary !px-3 !py-2 text-xs">
+          <ArrowLeftRight size={14} /> <span className="hidden sm:inline">Change league</span>
         </button>
-
-        {/* Admin Avatar */}
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center text-white text-[11px] font-bold shadow-md shadow-blue-500/20">
-          A
-        </div>
       </div>
     </header>
   );
-};
-
-export default Header;
+}

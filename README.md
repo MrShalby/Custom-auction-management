@@ -2,6 +2,16 @@
 
 A local-only, real-time draft manager web application built to run society league cricket matches. This portal runs fully on your laptop with a local SQLite database and Socket.IO real-time event broadcasting, allowing league administrators to conduct players drafting seamlessly.
 
+## Working with leagues
+
+Set `OPERATOR_PASSWORD` in `server/.env` and start or restart the server. Open `http://localhost:5173/operator` and enter that shared password. The operator session lasts up to 12 hours and ends on sign-out or server restart. The password and sessions require no database setup.
+
+Spectators can open `http://localhost:5173/` and choose a league. Use **Spectator view** in the operator sidebar to open the direct link and share it. On other devices connected to the same local network, use the host computer's LAN IP in place of `localhost`, for example `http://192.168.1.20:5173/live/default`.
+
+After signing in, choose an existing league or create a new one. Each league has its own players, teams, rules, auction progress, and results. Use **Change league** in the header to switch. The original `server/database/auction.db` is preserved as the first league; new leagues are stored in separate `server/database/league-<id>.db` files. Back up all of these files together to retain every league and the league list. Creating a league starts with an empty player pool; add players and teams and save its rules before starting the auction.
+
+The seed command resets the original league's database. It does not seed the other leagues.
+
 ## Tech Stack
 *   **Frontend:** React (Vite + TypeScript)
 *   **Styling:** Tailwind CSS (Custom sports navy/gold theme)
