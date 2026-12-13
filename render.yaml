@@ -1,0 +1,21 @@
+# One Render Web Service: API + SQLite + Socket.IO + React UI
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: society-league-auction
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPERATOR_PASSWORD
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      # Optional: attach a persistent disk and set AUCTION_DB_DIR=/var/data (paid plan)
+      # - key: AUCTION_DB_DIR
+      #   value: /var/data

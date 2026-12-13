@@ -3,18 +3,23 @@ import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import db, { hasLeague, withLeague, currentLeague, listLeagues, createLeague } from './database/db.js';
 import { configureOperatorAuth } from './operator-auth.js';
 import { playerAvatar, renderPlayerAvatar } from './avatar.js';
 
 dotenv.config();
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const PUBLIC_URL = process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 
 // Middleware
-app.use(cors({ origin: '*' })); // Allow all for local use, or specific CLIENT_URL
+app.set('trust proxy', 1);
+app.use(cors({ origin: '*' }));
 app.use(express.json());
 configureOperatorAuth(app, process.env.OPERATOR_PASSWORD);
 
@@ -850,8 +855,23 @@ for (const league of listLeagues()) {
   });
 }
 
+// Production: serve built React app (same origin as API + Socket.IO)
+const clientDist = path.resolve(__dirname, '../client/dist');
+if (fs.existsSync(path.join(clientDist, 'index.html'))) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'), (err) => (err ? next(err) : undefined));
+  });
+}
+
 // Start Server
 httpServer.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
+  if (fs.existsSync(path.join(clientDist, 'index.html'))) {
+    console.log(`App UI: ${PUBLIC_URL}`);
+  } else {
+    console.log(`API only (run Vite client separately for UI)`);
+  }
   console.log(`Socket.IO listening for client events`);
 });

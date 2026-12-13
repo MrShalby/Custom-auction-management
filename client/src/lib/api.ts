@@ -1,15 +1,11 @@
 import { Team, Player, AuctionState, ResultStats, AuctionEvent } from '../types';
 
-/** Set at build time for Cloudflare Pages (e.g. https://your-tunnel or API host). Empty = same origin (local dev). */
-const API_ORIGIN = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
-const BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
-const CROSS_ORIGIN_API = Boolean(API_ORIGIN);
+const BASE_URL = '/api';
 // Keep each open tab bound to the league it loaded, even if another tab switches leagues.
 const LEAGUE_ID = localStorage.getItem('auction_league_id');
 
 async function request<T>(url: string, options?: RequestInit, leagueId = LEAGUE_ID): Promise<T> {
   const res = await fetch(`${BASE_URL}${url}`, {
-    credentials: CROSS_ORIGIN_API ? 'include' : 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       ...(leagueId ? { 'X-League-Id': leagueId } : {})

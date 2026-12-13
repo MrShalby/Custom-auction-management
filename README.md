@@ -12,6 +12,12 @@ After signing in, choose an existing league or create a new one. Each league has
 
 The seed command resets the original league's database. It does not seed the other leagues.
 
+## Deploy online (Render)
+
+The full app (UI + API + live auction) runs on one Render **Web Service**. See [docs/RENDER.md](docs/RENDER.md): connect GitHub → **New Blueprint** → set `OPERATOR_PASSWORD` → deploy.
+
+---
+
 ## Tech Stack
 *   **Frontend:** React (Vite + TypeScript)
 *   **Styling:** Tailwind CSS (Custom sports navy/gold theme)
