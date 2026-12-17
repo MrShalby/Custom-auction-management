@@ -6,6 +6,7 @@ import { LoadingState } from '../components/LoadingState';
 import { EmptyState } from '../components/EmptyState';
 import { Printer, RefreshCw, Trophy, Ban, Clock } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
+import { SquadChanges } from '../components/SquadChanges';
 import { teamColors } from '../lib/ui';
 
 export const Results: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) => {
@@ -14,6 +15,7 @@ export const Results: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
   const [teams, setTeams] = useState<Team[]>([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
   const [history, setHistory] = useState<AuctionEvent[]>([]);
+  const [completed, setCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const requestId = useRef(0);
@@ -21,12 +23,13 @@ export const Results: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
   const fetchResults = useCallback(async () => {
     const id = ++requestId.current;
     try {
-      const [teamsData, playersData, historyData] = await Promise.all([
-        reader.getResultsTeams(), reader.getPlayers(), reader.getResultsHistory()
+      const [teamsData, playersData, historyData, state] = await Promise.all([
+        reader.getResultsTeams(), reader.getPlayers(), reader.getResultsHistory(), reader.getAuctionState()
       ]);
       if (id !== requestId.current) return;
       setTeams(teamsData);
       setHistory(historyData);
+      setCompleted(state.auction_status === 'completed');
       setUnsoldPlayers(playersData.filter(player => player.status === 'unsold'));
       setError('');
     } catch (error) {
@@ -102,6 +105,8 @@ export const Results: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
         <h1 className="text-2xl font-semibold tracking-tight text-black">SOCIETY LEAGUE DRAFT SUMMARY REPORT</h1>
         <p className="text-xs text-gray-500 font-medium">Generated on {new Date().toLocaleDateString()} at {new Date().toLocaleTimeString()}</p>
       </div>
+
+      {!spectator && completed && <SquadChanges teams={teams} unsoldPlayers={unsoldPlayers} onChanged={fetchResults} />}
 
       {/* Roster sheets */}
       <div className="space-y-6">

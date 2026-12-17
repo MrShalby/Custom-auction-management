@@ -56,6 +56,27 @@ const io = new Server(httpServer, {
   }
 });
 
+// Players still to be offered: the available pool, plus unsold players who have not had their second chance.
+const SECOND_CHANCE = `p.status = 'unsold' AND
+  (SELECT COUNT(*) FROM auction_events e WHERE e.event_type = 'unsold' AND e.player_id = p.id) < 2`;
+
+// Helper: Pick the next player at random. Unsold players return once, after the available pool is empty.
+function advanceToNextPlayer() {
+  return db.transaction(() => {
+    let next = db.prepare("SELECT id, name FROM players WHERE status = 'available' ORDER BY RANDOM() LIMIT 1").get();
+    let description = next && `Moved to next available player: ${next.name}`;
+    if (!next) {
+      next = db.prepare(`SELECT p.id, p.name FROM players p WHERE ${SECOND_CHANCE} ORDER BY RANDOM() LIMIT 1`).get();
+      if (!next) return null;
+      db.prepare("UPDATE players SET status = 'available' WHERE id = ?").run(next.id);
+      description = `Unsold player back for a second chance: ${next.name}`;
+    }
+    db.prepare('UPDATE auction_settings SET current_player_id = ?, current_highest_bid = 0, current_highest_team_id = NULL WHERE id = 1').run(next.id);
+    db.prepare("INSERT INTO auction_events (event_type, player_id, description) VALUES ('next-player', ?, ?)").run(next.id, description);
+    return next;
+  })();
+}
+
 // Helper: Get consolidated auction state
 function getAuctionState() {
   const settings = db.prepare('SELECT * FROM auction_settings WHERE id = 1').get();
@@ -104,7 +125,8 @@ function getAuctionState() {
     current_highest_bid: settings.current_highest_bid || 0,
     current_highest_team: currentHighestTeam,
     recent_bids: recentBids,
-    available_players_count: db.prepare("SELECT COUNT(*) AS count FROM players WHERE status = 'available'").get().count
+    available_players_count: db.prepare("SELECT COUNT(*) AS count FROM players WHERE status = 'available'").get().count,
+    second_chance_count: db.prepare(`SELECT COUNT(*) AS count FROM players p WHERE ${SECOND_CHANCE}`).get().count
   };
 }
 
@@ -135,12 +157,7 @@ function scheduleAdvance(playerId) {
         if (settings.auction_status !== 'active' || settings.current_player_id !== playerId) return;
         const player = db.prepare('SELECT status FROM players WHERE id = ?').get(playerId);
         if (player?.status !== 'sold') return;
-        const next = db.prepare("SELECT id, name FROM players WHERE status = 'available' ORDER BY id ASC LIMIT 1").get();
-        if (!next) return;
-        db.transaction(() => {
-          db.prepare('UPDATE auction_settings SET current_player_id = ?, current_highest_bid = 0, current_highest_team_id = NULL WHERE id = 1').run(next.id);
-          db.prepare("INSERT INTO auction_events (event_type, player_id, description) VALUES ('next-player', ?, ?)").run(next.id, `Moved to next available player: ${next.name}`);
-        })();
+        if (!advanceToNextPlayer()) return;
         broadcastState('auction:next-player');
       } catch (error) { console.error('Failed to advance to the next player:', error); }
     });
@@ -503,7 +520,7 @@ app.post('/api/auction/start', (req, res) => {
     let currentHighestTeamId = settings.current_highest_team_id;
 
     if (!currentPlayerId) {
-      const nextPlayer = db.prepare("SELECT id, base_price FROM players WHERE status = 'available' ORDER BY id ASC LIMIT 1").get();
+      const nextPlayer = db.prepare("SELECT id, base_price FROM players WHERE status = 'available' ORDER BY RANDOM() LIMIT 1").get();
       if (nextPlayer) {
         currentPlayerId = nextPlayer.id;
         currentHighestBid = 0;
@@ -544,7 +561,7 @@ app.post('/api/auction/pause', (req, res) => {
 
 app.post('/api/auction/resume', (req, res) => {
   try {
-    if (db.prepare('SELECT auction_status FROM auction_settings WHERE id = 1').get().auction_status !== 'paused') return res.status(400).json({ error: 'Auction is not paused' });
+    if (!['paused', 'completed'].includes(db.prepare('SELECT auction_status FROM auction_settings WHERE id = 1').get().auction_status)) return res.status(400).json({ error: 'Auction is not paused or finished' });
     db.prepare("UPDATE auction_settings SET auction_status = 'active' WHERE id = 1").run();
     db.prepare("INSERT INTO auction_events (event_type, description) VALUES ('resume', 'Auction resumed')").run();
     broadcastState('auction:state');
@@ -693,19 +710,10 @@ app.post('/api/auction/next-player', (req, res) => {
     if (settings.auction_status !== 'active') return res.status(400).json({ error: 'Auction is not active' });
     const current = settings.current_player_id && db.prepare('SELECT status FROM players WHERE id = ?').get(settings.current_player_id);
     if (current?.status === 'available') return res.status(400).json({ error: 'Complete the current player before advancing' });
-    const nextPlayer = db.prepare("SELECT id, name FROM players WHERE status = 'available' ORDER BY id ASC LIMIT 1").get();
-    if (!nextPlayer) {
-      return res.status(400).json({ error: 'No more available players in pool' });
+    if (!advanceToNextPlayer()) {
+      return res.status(400).json({ error: 'Every player has been auctioned. Finish the auction to settle the squads.' });
     }
-
     cancelAdvance();
-    db.prepare('UPDATE auction_settings SET current_player_id = ?, current_highest_bid = 0, current_highest_team_id = NULL WHERE id = 1')
-      .run(nextPlayer.id);
-
-    db.prepare(`
-      INSERT INTO auction_events (event_type, player_id, description)
-      VALUES ('next-player', ?, ?)
-    `).run(nextPlayer.id, `Moved to next available player: ${nextPlayer.name}`);
 
     broadcastState('auction:next-player');
     res.json({ message: 'Moved to next player successfully', state: getAuctionState() });
@@ -737,13 +745,16 @@ app.post('/api/auction/undo-last', (req, res) => {
         .run(lastEvent.player_id, lastEvent.amount, lastEvent.team_id);
     } else if (lastEvent.event_type === 'unsold') {
       // Revert Player
-      db.prepare('UPDATE players SET status = ? WHERE id = ?')
+      db.prepare('UPDATE players SET status = ?, sold_to_team_id = NULL, sold_price = NULL WHERE id = ?')
         .run('available', lastEvent.player_id);
 
       // Re-set active player state in settings
       db.prepare('UPDATE auction_settings SET current_player_id = ?, current_highest_bid = 0, current_highest_team_id = NULL WHERE id = 1')
         .run(lastEvent.player_id);
     }
+
+    // Undoing after the auction was finished reopens bidding for that player.
+    db.prepare("UPDATE auction_settings SET auction_status = 'active' WHERE id = 1 AND auction_status = 'completed'").run();
 
     // Remove this event and log the undo
     db.prepare('DELETE FROM auction_events WHERE id = ?').run(lastEvent.id);
@@ -757,6 +768,80 @@ app.post('/api/auction/undo-last', (req, res) => {
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
+});
+
+app.post('/api/auction/finish', (req, res) => {
+  try {
+    const settings = db.prepare('SELECT * FROM auction_settings WHERE id = 1').get();
+    if (!['active', 'paused'].includes(settings.auction_status)) return res.status(400).json({ error: 'Auction is not running' });
+    const current = settings.current_player_id && db.prepare('SELECT status FROM players WHERE id = ?').get(settings.current_player_id);
+    if (current?.status === 'available' && settings.current_highest_bid > 0) return res.status(400).json({ error: 'Mark the current player sold or unsold before finishing' });
+    cancelAdvance();
+    db.transaction(() => {
+      // Anyone not bought by now is unsold and can be given to a team.
+      db.prepare("UPDATE players SET status = 'unsold' WHERE status = 'available'").run();
+      db.prepare("UPDATE auction_settings SET auction_status = 'completed', current_player_id = NULL, current_highest_bid = 0, current_highest_team_id = NULL WHERE id = 1").run();
+      db.prepare("INSERT INTO auction_events (event_type, description) VALUES ('completed', 'Auction finished')").run();
+    })();
+    broadcastState('auction:finish');
+    res.json({ message: 'Auction finished', state: getAuctionState() });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+// Squad changes after the auction. Coins are never checked or changed; squad limits still apply.
+function squadChangeError(player) {
+  if (db.prepare('SELECT auction_status FROM auction_settings WHERE id = 1').get().auction_status !== 'completed') return 'Finish the auction before changing squads';
+  if (!player) return 'Player not found';
+  const team = player.sold_to_team_id && db.prepare('SELECT * FROM teams WHERE id = ?').get(player.sold_to_team_id);
+  if (team && [team.captain_name, team.vice_captain_name].includes(player.name)) return `${player.name} leads ${team.name}. Change the team's captain or vice captain first.`;
+  return null;
+}
+
+// Give an unsold player to a team, move a player between teams, or (team_id null) return a free player to unsold.
+app.post('/api/auction/move-player', (req, res) => {
+  try {
+    const player = db.prepare('SELECT * FROM players WHERE id = ?').get(Number(req.body.player_id));
+    const error = squadChangeError(player);
+    if (error) return res.status(400).json({ error });
+    let team = null;
+    if (req.body.team_id === null) {
+      if (!player.sold_to_team_id || player.sold_price !== 0) return res.status(400).json({ error: 'Only players given for free can be returned to the unsold list' });
+    } else {
+      team = db.prepare('SELECT * FROM teams WHERE id = ?').get(Number(req.body.team_id));
+      if (!team) return res.status(404).json({ error: 'Team not found' });
+      if (player.sold_to_team_id === team.id) return res.status(400).json({ error: `${player.name} is already in ${team.name}` });
+      const count = db.prepare('SELECT COUNT(*) AS count FROM players WHERE sold_to_team_id = ?').get(team.id).count;
+      if (count >= team.max_players) return res.status(400).json({ error: `${team.name} has reached its squad limit. Swap players instead.` });
+    }
+    const description = team ? `${player.name} ${player.sold_to_team_id ? 'moved' : 'given'} to ${team.name}` : `${player.name} returned to the unsold list`;
+    db.transaction(() => {
+      db.prepare('UPDATE players SET status = ?, sold_to_team_id = ?, sold_price = ? WHERE id = ?')
+        .run(team ? 'sold' : 'unsold', team?.id ?? null, team ? player.sold_price ?? 0 : null, player.id);
+      db.prepare("INSERT INTO auction_events (event_type, player_id, team_id, description) VALUES ('squad-change', ?, ?, ?)").run(player.id, team?.id ?? null, description);
+    })();
+    broadcastState('teams:updated');
+    res.json({ message: description });
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.post('/api/auction/swap-players', (req, res) => {
+  try {
+    const find = id => db.prepare('SELECT p.*, t.name AS team_name FROM players p LEFT JOIN teams t ON t.id = p.sold_to_team_id WHERE p.id = ?').get(Number(id));
+    const first = find(req.body.player_id);
+    const second = find(req.body.other_player_id);
+    const error = squadChangeError(first) || squadChangeError(second);
+    if (error) return res.status(400).json({ error });
+    if (!first.sold_to_team_id || !second.sold_to_team_id || first.sold_to_team_id === second.sold_to_team_id) return res.status(400).json({ error: 'Choose two players from different teams' });
+    const description = `Swapped ${first.name} (${first.team_name}) with ${second.name} (${second.team_name})`;
+    db.transaction(() => {
+      const move = db.prepare('UPDATE players SET sold_to_team_id = ? WHERE id = ?');
+      move.run(second.sold_to_team_id, first.id);
+      move.run(first.sold_to_team_id, second.id);
+      db.prepare("INSERT INTO auction_events (event_type, player_id, description) VALUES ('squad-change', ?, ?)").run(first.id, description);
+    })();
+    broadcastState('teams:updated');
+    res.json({ message: description });
+  } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
 app.post('/api/auction/reset', (req, res) => {

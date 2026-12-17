@@ -78,6 +78,10 @@ export const api = {
   markUnsold: () => request<{ message: string; state: AuctionState }>('/auction/unsold', { method: 'POST' }),
   nextPlayer: () => request<{ message: string; state: AuctionState }>('/auction/next-player', { method: 'POST' }),
   undoLastAction: () => request<{ message: string; state: AuctionState }>('/auction/undo-last', { method: 'POST' }),
+  finishAuction: () => request<{ message: string; state: AuctionState }>('/auction/finish', { method: 'POST' }),
+  // A null team returns a player who was given for free to the unsold list.
+  movePlayer: (player_id: number, team_id: number | null) => request<{ message: string }>('/auction/move-player', { method: 'POST', body: JSON.stringify({ player_id, team_id }) }),
+  swapPlayers: (player_id: number, other_player_id: number) => request<{ message: string }>('/auction/swap-players', { method: 'POST', body: JSON.stringify({ player_id, other_player_id }) }),
   resetAuction: () => request<{ message: string; state: AuctionState }>('/auction/reset', { method: 'POST' }),
 
   // Results / History APIs

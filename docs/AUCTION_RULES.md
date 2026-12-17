@@ -20,9 +20,10 @@ To ensure a fair and organized drafting process, the system automatically enforc
 *   **Custom Bids:** Custom bids are allowed but must be greater than or equal to the minimum required bid increment.
 
 ## 4. Drafting Results
-*   **Sold Status:** When the administrator clicks `SOLD`, the administrator selects the winning team and confirms the sale. Their status changes to `'sold'`, and their purchase price is locked. The sold player remains visible briefly, then the next available player is selected automatically.
-*   **Unsold Status:** If no bids are placed for a player, or the admin decides to pass, clicking `UNSOLD` flags the player status as `'unsold'`.
-*   **Next Player Advance:** The admin can click `NEXT PLAYER` once a candidate is drafted or passed. The system automatically fetches the next candidate in the pool database with `'available'` status.
+*   **Sold Status:** When the administrator clicks `SOLD`, the administrator selects the winning team and confirms the sale. Their status changes to `'sold'`, and their purchase price is locked. The sold player remains visible briefly, then the next available player is selected automatically at random.
+*   **Unsold Status:** If no bids are placed for a player, or the admin decides to pass, clicking `UNSOLD` flags the player status as `'unsold'`. Once every other player has been auctioned, unsold players come back once, in random order. Players passed a second time stay unsold.
+*   **Next Player Advance:** The admin can click `NEXT PLAYER` once a candidate is drafted or passed. The system picks a random player with `'available'` status.
+*   **Finishing:** `FINISH AUCTION` closes bidding and marks everyone not bought as unsold. The operator can then use **Results → Squad changes** to give unsold players to teams for free, move players, or swap players between teams. Coins are not checked or changed, but squad limits still apply. Captains and vice-captains cannot be moved.
 
 ## 5. Rollbacks and Resets
 *   **Bidding Undo:** Clicking the `UNDO` action reverses the last completed transaction (whether a player was marked sold or unsold).

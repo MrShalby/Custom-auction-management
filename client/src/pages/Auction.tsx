@@ -26,6 +26,7 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isFinishConfirmOpen, setIsFinishConfirmOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
@@ -126,7 +127,15 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
     catch (error) { alert(error instanceof Error ? error.message : 'Could not update auction status.'); }
   };
 
+  const finishAuction = async () => {
+    try { setState((await api.finishAuction()).state); }
+    catch (error) { alert(error instanceof Error ? error.message : 'Could not finish the auction.'); }
+  };
+
   const operator = !spectator;
+  const completed = state.auction_status === 'completed';
+  const secondChance = state.second_chance_count ?? 0;
+  const noneLeft = state.available_players_count === 0 && secondChance === 0;
 
   const stage = (
     <section className="stage" aria-label="Current lot">
@@ -152,9 +161,9 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
               </span>
             )}
             <h2 key={current_player?.id ?? 'none'} className={`animate-fade-in-up break-words font-bold leading-tight ${operator ? 'mt-2 text-2xl' : 'mt-4 text-3xl sm:text-4xl'}`}>
-              {current_player?.name || 'Waiting for a player'}
+              {current_player?.name || (completed ? 'Auction finished' : 'Waiting for a player')}
             </h2>
-            {!current_player && <p className="mt-2 text-sm text-slate-400">The next player will appear here.</p>}
+            {!current_player && !completed && <p className="mt-2 text-sm text-slate-400">The next player will appear here.</p>}
             {current_player?.notes && <p className={`mt-2 text-sm leading-relaxed text-slate-400 ${operator ? 'line-clamp-2' : 'max-w-sm'}`}>{current_player.notes}</p>}
             {current_player && (
               <p className={`text-sm text-slate-400 ${operator ? 'mt-2' : 'mt-6'}`}>Base price <span className="ml-1 font-heading font-semibold text-white tabular-nums">{current_player.base_price.toLocaleString()}</span></p>
@@ -203,9 +212,9 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
     </section>
   );
 
-  const soldNotice = sold && live && (
+  const soldNotice = (sold || (unsold && state.available_players_count === 0)) && live && (
     <p role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-medium text-emerald-800">
-      <CheckCircle2 size={18} /> {state.available_players_count === 0 ? 'All available players have been auctioned.' : 'The next available player will appear in a few seconds.'}
+      <CheckCircle2 size={18} /> {noneLeft ? 'Every player has been auctioned.' : state.available_players_count === 0 ? `Second chance round: ${secondChance} unsold ${secondChance === 1 ? 'player' : 'players'} to go.` : 'The next available player will appear in a few seconds.'}
     </p>
   );
 
@@ -236,7 +245,7 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
       <div className="stage flex flex-wrap items-center justify-between gap-4 px-6 py-5">
         <div className="relative">
           <p className="flex items-center gap-2 font-heading text-lg font-semibold"><Clock size={18} className="text-gold" /> Ready to open the floor?</p>
-          <p className="mt-1 text-sm text-slate-300">Starting the auction puts the first available player on the block.</p>
+          <p className="mt-1 text-sm text-slate-300">Players come up in random order. Unsold players return once at the end.</p>
           {startError && (
             <p role="alert" className="mt-2 text-sm text-red-300">
               {startError} <Link to="/setup" className="ml-1 font-semibold text-white underline">Open settings</Link>
@@ -254,10 +263,18 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
     )
   );
 
+  const finishedNotice = completed && (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm text-blue-900">
+      <p className="flex items-center gap-2"><CheckCircle2 size={16} /> {operator ? 'The auction is finished. Give unsold players to teams or swap players from Results.' : 'The auction is finished. See the Results tab for final squads.'}</p>
+      {operator && <Link to="/results" className="inline-flex items-center gap-1 font-semibold underline">Open results <ArrowRight size={14} /></Link>}
+    </div>
+  );
+
   if (spectator) {
     return (
       <div className="space-y-6 animate-fade-in-up">
         {notStarted}
+        {finishedNotice}
         {stage}
         {soldNotice}
         <BalanceBoard teams={teams} state={state} />
@@ -269,13 +286,17 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
     <div className="space-y-5 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">Auction room</h1>
-        {['active', 'paused'].includes(state.auction_status) && (
-          <button className="btn-secondary !py-2" onClick={togglePause}>
-            {live ? <><Pause size={16} /> Pause auction</> : <><Play size={16} /> Resume auction</>}
-          </button>
+        {state.auction_status !== 'not_started' && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-secondary !py-2" onClick={togglePause}>
+              {live ? <><Pause size={16} /> Pause auction</> : <><Play size={16} /> {completed ? 'Reopen auction' : 'Resume auction'}</>}
+            </button>
+            {!completed && <button className="btn-secondary !py-2" onClick={() => setIsFinishConfirmOpen(true)}><CheckCircle2 size={16} /> Finish auction</button>}
+          </div>
         )}
       </div>
       {notStarted}
+      {finishedNotice}
 
       {/* Stage + console sit side by side so bidding never needs scrolling */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
@@ -289,6 +310,7 @@ export const Auction: React.FC<{ spectator?: SpectatorFeed }> = ({ spectator }) 
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">{history}</div>
       </div>
       <BalanceBoard teams={teams} state={state} />
+      <ConfirmModal isOpen={isFinishConfirmOpen} onClose={() => setIsFinishConfirmOpen(false)} onConfirm={finishAuction} title="Finish auction" message="Bidding closes and any player not yet bought is marked unsold. You can then give unsold players to teams and swap players from Results." confirmText="Finish auction" />
       <ConfirmModal isOpen={isResetConfirmOpen} onClose={() => setIsResetConfirmOpen(false)} onConfirm={handleConfirmReset} title="Reset auction" message="This resets player sales, team budgets, and auction history. This action cannot be undone." confirmText="Reset auction" cancelText="Cancel" type="danger" />
     </div>
   );

@@ -58,6 +58,7 @@ export interface AuctionState {
   current_highest_bid: number;
   current_highest_team: Team | null;
   available_players_count?: number;
+  second_chance_count?: number;
   recent_bids: {
     id: number;
     amount: number;
@@ -70,7 +71,7 @@ export interface AuctionState {
 
 export interface AuctionEvent {
   id: number;
-  event_type: 'bid' | 'sold' | 'unsold' | 'undo' | 'reset' | 'start' | 'next-player';
+  event_type: 'bid' | 'sold' | 'unsold' | 'undo' | 'reset' | 'start' | 'next-player' | 'completed' | 'squad-change';
   player_id: number | null;
   team_id: number | null;
   amount: number | null;
